@@ -1,0 +1,535 @@
+# Create a self-contained HTML mini game file for a birthday surprise
+html_content = r"""<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+<title>Mini Game de Aniversário 🎉</title>
+<meta name="theme-color" content="#ff66aa">
+<style>
+  :root{
+    --bg: #0f1020;
+    --accent: #ff66aa;
+    --accent2: #6ee7ff;
+    --text: #ffffff;
+    --muted:#cbd5e1;
+    --good:#22c55e;
+    --bad:#ef4444;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";}
+  .wrap{max-width:680px;margin:0 auto;padding:16px;}
+  header{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 0;}
+  header h1{font-size:1.25rem;margin:0;letter-spacing:.5px}
+  .card{
+    background:linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03));
+    border:1px solid rgba(255,255,255,.12);
+    border-radius:16px;
+    padding:16px;
+    box-shadow:0 10px 30px rgba(0,0,0,.25), inset 0 0 0 1px rgba(255,255,255,.04);
+    backdrop-filter: blur(6px);
+  }
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .row>*{flex:1 1 200px}
+  button{
+    background:linear-gradient(135deg, var(--accent), #ff8cc6);
+    color:#101018;border:0;border-radius:12px;padding:14px 16px;
+    font-weight:700;font-size:1rem;cursor:pointer;box-shadow:0 6px 16px rgba(255,102,170,.35);
+    transition: transform .08s ease, filter .2s ease;
+  }
+  button:active{transform: translateY(1px);filter: brightness(.95)}
+  label{display:block;font-size:.9rem;color:var(--muted);margin-bottom:6px}
+  input, textarea, select{
+    width:100%;background:#16172c;border:1px solid rgba(255,255,255,.12);
+    border-radius:12px;color:#fff;padding:12px 14px;font-size:1rem;outline:none
+  }
+  .hint{font-size:.85rem;color:var(--muted)}
+  .center{text-align:center}
+  canvas{
+    width:100%;height:auto;border-radius:16px;border:1px solid rgba(255,255,255,.12);
+    background: radial-gradient(1200px 900px at 50% -200px, rgba(255,255,255,.08), transparent 60%), linear-gradient(180deg, #12132c, #0b0c1a 70%);
+    touch-action: none;
+    display:block;
+  }
+  .hud{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0 0}
+  .badge{padding:6px 10px;border-radius:999px;font-weight:700;font-size:.9rem;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12)}
+  .good{background:rgba(34,197,94,.15);border-color:rgba(34,197,94,.35)}
+  .bad{background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.35)}
+  .accent{background:rgba(255,102,170,.18);border-color:rgba(255,102,170,.4)}
+  footer{opacity:.7;text-align:center;font-size:.8rem;margin:14px 0 32px}
+  .hidden{display:none}
+  .small{font-size:.85rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="center">
+    <h1>🎂 Mini Game de Aniversário</h1>
+  </header>
+
+  <!-- CONFIGURAÇÃO INICIAL -->
+  <section id="screen-setup" class="card">
+    <div class="row">
+      <div>
+        <label for="nome">Nome do aniversariante</label>
+        <input id="nome" placeholder="Ex.: Akemi, João, Maru…" maxlength="24" />
+      </div>
+      <div>
+        <label for="duracao">Duração da partida (segundos)</label>
+        <input id="duracao" type="number" min="20" max="180" value="45" />
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label for="mensagem">Mensagem especial (aparece no final)</label>
+        <textarea id="mensagem" rows="3" placeholder="Que seu dia seja cheio de sorrisos, saúde e amor!"></textarea>
+        <div class="hint">Dica: deixe uma dedicatória curta e marcante 💖</div>
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label for="dificuldade">Dificuldade</label>
+        <select id="dificuldade">
+          <option value="easy">Fácil (relax)</option>
+          <option value="normal" selected>Normal</option>
+          <option value="hard">Difícil (desafio!)</option>
+        </select>
+      </div>
+      <div>
+        <label for="tema">Tema</label>
+        <select id="tema">
+          <option value="baloes" selected>Balões & Presentes</option>
+          <option value="estrelas">Estrelas Cadentes</option>
+          <option value="flores">Pétalas & Confete</option>
+        </select>
+      </div>
+    </div>
+    <div class="center" style="margin-top:10px">
+      <button id="btnStart">Começar 🎉</button>
+    </div>
+  
+
+  <!-- TELA DO JOGO -->
+  <section id="screen-game" class="card hidden">
+    <canvas id="game" width="360" height="640" aria-label="Jogo de aniversário"></canvas>
+    <div class="hud">
+      <div class="badge accent" id="hudName">🎉 Feliz Aniversário!</div>
+      <div class="badge" id="hudTime">⏱️ 45s</div>
+      <div class="badge good" id="hudScore">⭐ 0</div>
+      <div class="badge bad" id="hudMiss">❌ 0</div>
+    </div>
+    <div class="center" style="margin-top:10px">
+      <button id="btnPause">Pausar</button>
+      <button id="btnQuit" style="margin-left:8px;background:linear-gradient(135deg,#444,#666);color:#fff">Sair</button>
+    </div>
+  </section>
+
+  <!-- RESULTADO -->
+  <section id="screen-result" class="card hidden">
+    <div class="center">
+      <h2 id="titleResult">Parabéns! 🎊</h2>
+      <p id="msgFinal" class="hint"></p>
+      <div style="margin:10px 0">
+        <span class="badge accent" id="resScore">⭐ Pontos: 0</span>
+        <span class="badge" id="resBest">🏆 Recorde: 0</span>
+        <span class="badge bad" id="resMiss">❌ Erros: 0</span>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="btnReplay">Jogar de novo</button>
+        <button id="btnShare" title="Compartilhar resultado">Compartilhar</button>
+      </div>
+    </div>
+  </section>
+
+  <footer>Feito com carinho 💝 — Criado por Okano Laerte.</footer>
+</div>
+
+<script>
+(() => {
+  const $ = sel => document.querySelector(sel);
+  const $on = (el, ev, fn) => el.addEventListener(ev, fn, {passive:false});
+
+  // DOM
+  const screenSetup = $("#screen-setup");
+  const screenGame  = $("#screen-game");
+  const screenRes   = $("#screen-result");
+  const canvas = $("#game");
+  const ctx = canvas.getContext("2d");
+
+  const nome = $("#nome");
+  const duracao = $("#duracao");
+  const mensagem = $("#mensagem");
+  const dificuldade = $("#dificuldade");
+  const tema = $("#tema");
+
+  const hudName  = $("#hudName");
+  const hudTime  = $("#hudTime");
+  const hudScore = $("#hudScore");
+  const hudMiss  = $("#hudMiss");
+
+  const resScore = $("#resScore");
+  const resBest  = $("#resBest");
+  const resMiss  = $("#resMiss");
+  const titleResult = $("#titleResult");
+  const msgFinal = $("#msgFinal");
+
+  const btnStart = $("#btnStart");
+  const btnPause = $("#btnPause");
+  const btnQuit  = $("#btnQuit");
+  const btnReplay= $("#btnReplay");
+  const btnShare = $("#btnShare");
+
+  // LAYOUT: resize responsivo mantendo razão do canvas
+  function fitCanvas() {
+    const maxW = Math.min(window.innerWidth - 32, 680 - 32);
+    const ratio = canvas.height / canvas.width; // 640/360
+    const w = Math.max(300, maxW);
+    const h = w * ratio;
+    canvas.style.width = w + "px";
+    canvas.style.height = h + "px";
+  }
+  fitCanvas();
+  window.addEventListener("resize", fitCanvas);
+
+  // ESTADO DO JOGO
+  let game = null;
+  let rafId = null;
+  const random = (min, max) => Math.random()*(max-min)+min;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const now = () => performance.now();
+
+  const themes = {
+    baloes:{good:"🎁", bad:"💣", bg:"#0b0c1a", particle:"🎊"},
+    estrelas:{good:"⭐", bad:"☄️", bg:"#05070f", particle:"✨"},
+    flores:{good:"🌸", bad:"🐝", bg:"#120810", particle:"❀"},
+  };
+
+  function createGame(options){
+    const conf = {
+      name: options.name || "Aniversariante",
+      timeLimit: clamp(+options.timeLimit||45, 15, 180),
+      theme: themes[options.theme] || themes.baloes,
+      speed: 1,
+      spawnRate: 1, // itens por segundo base
+      badChance: .12,
+    };
+    // dificuldade
+    switch(options.difficulty){
+      case "easy": conf.speed=.9; conf.spawnRate=.9; conf.badChance=.08; break;
+      case "hard": conf.speed=1.15; conf.spawnRate=1.3; conf.badChance=.18; break;
+      default: conf.speed=1; conf.spawnRate=1; conf.badChance=.12; break;
+    }
+    // estado
+    return {
+      running:false, paused:false,
+      startTime:0, elapsed:0, timeLeft:conf.timeLimit,
+      score:0, miss:0, best: +(localStorage.getItem("bd_best")||0),
+      items:[], particles:[],
+      conf,
+      lastSpawn:0,
+    };
+  }
+
+  function startGame(){
+    game = createGame({
+      name: nome.value.trim() || "Aniversariante",
+      timeLimit: duracao.value,
+      theme: tema.value,
+      difficulty: dificuldade.value
+    });
+    hudName.textContent = `🎉 ${game.conf.name}`;
+    hudTime.textContent = `⏱️ ${game.conf.timeLimit}s`;
+    hudScore.textContent= `⭐ ${game.score}`;
+    hudMiss.textContent = `❌ ${game.miss}`;
+
+    document.body.style.setProperty("--bg", game.conf.theme.bg);
+
+    screenSetup.classList.add("hidden");
+    screenRes.classList.add("hidden");
+    screenGame.classList.remove("hidden");
+
+    game.running = true;
+    game.startTime = now();
+    game.elapsed = 0;
+    game.timeLeft = game.conf.timeLimit;
+    game.items.length = 0;
+    game.particles.length = 0;
+    game.lastSpawn = 0;
+
+    if(rafId) cancelAnimationFrame(rafId);
+    loop();
+  }
+
+  function endGame(){
+    game.running = false;
+    if(rafId) cancelAnimationFrame(rafId);
+
+    // confete final
+    spawnConfetti(90);
+
+    const isRecord = game.score > game.best;
+    if(isRecord){
+      game.best = game.score;
+      localStorage.setItem("bd_best", String(game.best));
+    }
+    titleResult.textContent = `Parabéns, ${game.conf.name}! 🎊`;
+    msgFinal.textContent = (mensagem.value.trim() || "Que seu dia seja cheio de sorrisos, saúde e amor!");
+    resScore.textContent = `⭐ Pontos: ${game.score}`;
+    resBest.textContent  = `🏆 Recorde: ${game.best}`;
+    resMiss.textContent  = `❌ Erros: ${game.miss}`;
+
+    screenGame.classList.add("hidden");
+    screenRes.classList.remove("hidden");
+  }
+
+  function quitToSetup(){
+    if(rafId) cancelAnimationFrame(rafId);
+    screenGame.classList.add("hidden");
+    screenRes.classList.add("hidden");
+    screenSetup.classList.remove("hidden");
+  }
+
+  function togglePause(){
+    if(!game || !game.running) return;
+    game.paused = !game.paused;
+    btnPause.textContent = game.paused ? "Retomar" : "Pausar";
+    if(!game.paused) {
+      game.startTime = now() - game.elapsed*1000;
+      loop();
+    }
+  }
+
+  // Objetos do jogo
+  function spawnItem(){
+    const w = canvas.width, h = canvas.height;
+    const sidePadding = 24;
+    const x = random(sidePadding, w - sidePadding);
+    const isBad = Math.random() < game.conf.badChance;
+    const speed = random(60, 110) * game.conf.speed; // px/s
+    const size = random(22, 34);
+    game.items.push({
+      x, y: -size, vy: speed,
+      size,
+      char: isBad ? game.conf.theme.bad : game.conf.theme.good,
+      bad: isBad,
+      alive: true,
+      rot: random(-.3,.3)
+    });
+  }
+
+  function spawnConfetti(n=60){
+    const w = canvas.width, h = canvas.height;
+    for(let i=0;i<n;i++){
+      game.particles.push({
+        x: random(0,w), y: random(-40, -10),
+        vy: random(50, 160),
+        life: random(1.2,2.0),
+        age: 0,
+        char: game.conf.theme.particle,
+        rot: random(-1,1),
+        size: random(14,24)
+      });
+    }
+  }
+
+  function tap(x, y){
+    if(!game || !game.running || game.paused) return;
+    let hit = false;
+    for(const it of [...game.items].reverse()){ // checar top-first
+      if(!it.alive) continue;
+      const dx = x - it.x, dy = y - it.y;
+      const dist = Math.hypot(dx, dy);
+      if(dist < it.size * 0.9){
+        it.alive = false;
+        hit = true;
+        if(it.bad){
+          game.miss++;
+          flash(-1);
+          // pequena explosão "ruim"
+          for(let i=0;i<6;i++){
+            game.particles.push({x:it.x,y:it.y,vy:random(-80,80),life:.6,age:0,char:"💥",rot:random(-1,1),size:18});
+          }
+        }else{
+          game.score++;
+          flash(1);
+          // confete local
+          for(let i=0;i<6;i++){
+            game.particles.push({x:it.x,y:it.y,vy:random(-30,120),life:1,age:0,char:game.conf.theme.particle,rot:random(-1,1),size:16});
+          }
+        }
+        break;
+      }
+    }
+    if(!hit){
+      // toque no vazio conta como erro leve
+      game.miss++;
+      flash(0);
+    }
+    hudScore.textContent= `⭐ ${game.score}`;
+    hudMiss.textContent = `❌ ${game.miss}`;
+  }
+
+  // feedback visual rápido
+  let flashAlpha=0, flashColor="#ffffff";
+  function flash(type){
+    if(type>0){ flashColor="rgba(34,197,94,.5)"; }
+    else if(type<0){ flashColor="rgba(239,68,68,.5)"; }
+    else { flashColor="rgba(255,255,255,.25)"; }
+    flashAlpha=1;
+  }
+
+  // Loop
+  let prevTs = 0;
+  function loop(ts){
+    if(!game || !game.running) return;
+    rafId = requestAnimationFrame(loop);
+    if(game.paused) return;
+
+    const t = now();
+    if(!prevTs) prevTs = t;
+    const dt = clamp((t - prevTs)/1000, 0, 1/15); // clamped delta
+    prevTs = t;
+
+    // tempo
+    game.elapsed = (t - game.startTime)/1000;
+    game.timeLeft = clamp(game.conf.timeLimit - game.elapsed, 0, 999);
+    hudTime.textContent = `⏱️ ${Math.ceil(game.timeLeft)}s`;
+    if(game.timeLeft <= 0){
+      endGame();
+      return;
+    }
+
+    // spawn
+    game.lastSpawn += dt;
+    const spawnEach = 1 / (game.conf.spawnRate + game.elapsed*0.02); // levemente mais rápido com o tempo
+    if(game.lastSpawn >= spawnEach){
+      game.lastSpawn = 0;
+      spawnItem();
+      // chance pequena de confete enquanto joga
+      if(Math.random()<.04){ spawnConfetti(8); }
+    }
+
+    update(dt);
+    render(dt);
+  }
+
+  function update(dt){
+    const w = canvas.width, h = canvas.height;
+    // items
+    for(const it of game.items){
+      if(!it.alive) continue;
+      it.y += it.vy * dt;
+      it.rot += 0.6*dt * (it.x < w/2 ? 1 : -1);
+      if(it.y - it.size > h){
+        it.alive=false;
+        // deixar passar bom conta como erro
+        if(it.bad===false){ game.miss++; hudMiss.textContent = `❌ ${game.miss}`; flash(0); }
+      }
+    }
+    // remove mortos
+    game.items = game.items.filter(it=>it.alive);
+
+    // particles
+    for(const p of game.particles){
+      p.age += dt;
+      p.y += p.vy * dt;
+    }
+    game.particles = game.particles.filter(p=>p.age < p.life);
+
+    // flash
+    if(flashAlpha>0){ flashAlpha -= dt*2; if(flashAlpha<0) flashAlpha=0; }
+  }
+
+  function render(dt){
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0,0,w,h);
+
+    // fundo com gradiente sutil estrela/poeira
+    ctx.fillStyle = "rgba(255,255,255,.06)";
+    for(let i=0;i<24;i++){
+      const x = (i*137)%w, y = (i*59)%h;
+      ctx.beginPath();
+      ctx.arc(x, y, (i%3)+0.6, 0, Math.PI*2);
+      ctx.fill();
+    }
+
+    // partículas
+    ctx.textAlign="center";
+    ctx.textBaseline="middle";
+    for(const p of game.particles){
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot * p.age);
+      ctx.font = `${p.size}px serif`;
+      ctx.fillText(p.char, 0, 0);
+      ctx.restore();
+    }
+
+    // items
+    for(const it of game.items){
+      ctx.save();
+      ctx.translate(it.x, it.y);
+      ctx.rotate(it.rot);
+      ctx.font = `${it.size}px serif`;
+      ctx.fillText(it.char, 0, 0);
+      ctx.restore();
+    }
+
+    // flash overlay
+    if(flashAlpha>0){
+      ctx.fillStyle = flashColor.replace(")", `, ${flashAlpha})`).replace("rgb", "rgba");
+      ctx.fillRect(0,0,w,h);
+    }
+  }
+
+  // INPUT
+  function getPos(evt){
+    const rect = canvas.getBoundingClientRect();
+    let x,y;
+    if(evt.touches && evt.touches[0]){
+      x = evt.touches[0].clientX - rect.left;
+      y = evt.touches[0].clientY - rect.top;
+    }else{
+      x = evt.clientX - rect.left;
+      y = evt.clientY - rect.top;
+    }
+    // mapear para resolução interna
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    return { x: x*scaleX, y: y*scaleY };
+  }
+  $on(canvas, "pointerdown", e => { e.preventDefault(); const p=getPos(e); tap(p.x,p.y); });
+  $on(canvas, "touchstart", e => { e.preventDefault(); const p=getPos(e); tap(p.x,p.y); }, {passive:false});
+  $on(canvas, "mousedown", e => { e.preventDefault(); const p=getPos(e); tap(p.x,p.y); });
+
+  // BOTÕES
+  $on(btnStart, "click", startGame);
+  $on(btnPause, "click", togglePause);
+  $on(btnQuit, "click", quitToSetup);
+  $on(btnReplay, "click", startGame);
+
+  $on(btnShare, "click", async () => {
+    if(navigator.share){
+      try{
+        await navigator.share({
+          title:"Meu resultado no Mini Game 🎂",
+          text:`Acertei ${game?.score||0} presentes no mini game de aniversário!`,
+          url: location.href
+        });
+      }catch(e){ /* cancelado */ }
+    }else{
+      alert("Compartilhamento simples: tire um print e envie! 📸");
+    }
+  });
+
+  // Acessibilidade teclado
+  window.addEventListener("keydown", (e)=>{
+    if(e.key===" "){ e.preventDefault(); togglePause(); }
+    if(e.key==="Escape"){ e.preventDefault(); quitToSetup(); }
+  });
+})();
+</script>
+</body>
+</html>
+"""
+
